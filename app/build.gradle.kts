@@ -13,8 +13,29 @@ android {
         applicationId = "com.rwstore.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+
+        val resolvedVersionName = (System.getenv("VERSION_NAME")
+            ?: project.findProperty("versionName")?.toString())
+            ?.removePrefix("v")
+            ?.takeIf { it.isNotBlank() }
+            ?: "1.0.0"
+
+        val resolvedVersionCode = (System.getenv("VERSION_CODE")
+            ?: project.findProperty("versionCode")?.toString())
+            ?.toIntOrNull()
+            ?: run {
+                val parts = resolvedVersionName
+                    .substringBefore('-')
+                    .split('.')
+                    .mapNotNull { it.toIntOrNull() }
+                val major = parts.getOrElse(0) { 1 }
+                val minor = parts.getOrElse(1) { 0 }
+                val patch = parts.getOrElse(2) { 0 }
+                (major * 10_000) + (minor * 100) + patch
+            }
+
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
