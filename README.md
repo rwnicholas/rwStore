@@ -26,6 +26,10 @@ A lightweight, native Android (Kotlin + Jetpack Compose + Material 3) personal A
 1. Open the project in Android Studio (Ladybug or newer, JDK 17, Android SDK 35).
 2. Run **Build → Build Bundle(s) / APK(s) → Build APK(s)** or execute `gradle assembleRelease`.
 
+## Publishing Apps for rwStore
+
+To configure any Android repository so `rwStore` can discover, version-check, and update it in-place, follow (or point your AI coding agent to) [PUBLISHING_GUIDE.md](PUBLISHING_GUIDE.md).
+
 ## Signing Release APKs (Optional)
 By default, `app/build.gradle.kts` falls back to the debug signing config if no keystore environment variables are set. To sign release builds with your own keystore in CI or locally, set:
 - `KEYSTORE_FILE`
