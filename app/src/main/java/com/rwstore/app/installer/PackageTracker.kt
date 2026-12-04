@@ -89,13 +89,27 @@ class PackageTracker(private val context: Context) {
 
         val isUpdateAvailable = when {
             trackedRecord != null && trackedInstalled != null -> {
-                // Compare latest release tag against both the last installed tag and actual installed versionName
+                val installedMatchesTrackedApk =
+                    matchedInstalled.versionCode == trackedRecord.installedVersionCode &&
+                        matchedInstalled.versionName == trackedRecord.installedVersionName
+
                 val tagIsNewer = VersionComparator.isNewer(storeApp.latestTag, trackedRecord.installedTag)
-                val versionIsNewer = matchedInstalled.versionName.isNotBlank() &&
-                    VersionComparator.isNewer(storeApp.latestTag, matchedInstalled.versionName)
                 val sameTagReuploaded = storeApp.latestTag == trackedRecord.installedTag &&
                     storeApp.apkAssets.none { it.id == trackedRecord.installedAssetId }
-                tagIsNewer || versionIsNewer || sameTagReuploaded
+
+                val externallyUpToDate = matchedInstalled.versionName.isNotBlank() &&
+                    !VersionComparator.isNewer(storeApp.latestTag, matchedInstalled.versionName)
+
+                when {
+                    externallyUpToDate -> false
+                    installedMatchesTrackedApk -> tagIsNewer || sameTagReuploaded
+                    else -> {
+                        val versionIsNewer = matchedInstalled.versionName.isNotBlank() &&
+                            VersionComparator.isNewer(storeApp.latestTag, matchedInstalled.versionName)
+                        val codeBehindTracked = matchedInstalled.versionCode < trackedRecord.installedVersionCode
+                        tagIsNewer || versionIsNewer || codeBehindTracked
+                    }
+                }
             }
             else -> {
                 matchedInstalled.versionName.isNotBlank() &&
