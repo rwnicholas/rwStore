@@ -2,6 +2,7 @@ package com.rwstore.app.ui.components
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,21 +49,27 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import androidx.core.graphics.drawable.toBitmap
 import com.rwstore.app.data.model.AppInstallState
 import com.rwstore.app.data.model.DownloadState
 import com.rwstore.app.data.model.GitHubAsset
 import com.rwstore.app.data.model.StoreAppUiModel
 import com.rwstore.app.ui.FormatUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun StoreAppCard(
@@ -90,7 +97,7 @@ fun StoreAppCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 AppAvatar(
-                    avatarUrl = app.ownerAvatarUrl,
+                    packageName = item.installedInfo?.packageName,
                     name = app.name
                 )
                 Spacer(Modifier.width(12.dp))
@@ -237,30 +244,72 @@ fun StoreAppCard(
 }
 
 @Composable
-private fun AppAvatar(avatarUrl: String, name: String) {
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center
-    ) {
-        if (avatarUrl.isNotBlank()) {
-            AsyncImage(
-                model = avatarUrl,
-                contentDescription = name,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-            )
+private fun AppAvatar(packageName: String?, name: String) {
+    val context = LocalContext.current
+    val packageIcon by produceState<ImageBitmap?>(initialValue = null, key1 = packageName) {
+        value = if (packageName.isNullOrBlank()) {
+            null
         } else {
-            Icon(
-                imageVector = Icons.Default.Android,
-                contentDescription = name,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    context.packageManager
+                        .getApplicationIcon(packageName)
+                        .toBitmap(width = 128, height = 128)
+                        .asImageBitmap()
+                }.getOrNull()
+            }
         }
     }
+
+    val icon = packageIcon
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            val initials = remember(name) { buildAppInitials(name) }
+            if (initials.isNotEmpty()) {
+                Text(
+                    text = initials,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Android,
+                    contentDescription = name,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+    }
+}
+
+private fun buildAppInitials(name: String): String {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return ""
+    val words = trimmed.split(Regex("[-_\\s]+")).filter { it.isNotEmpty() }
+    if (words.size >= 2) {
+        return "${words[0].first().uppercaseChar()}${words[1].first().uppercaseChar()}"
+    }
+    val upperChars = trimmed.filter { it.isUpperCase() }
+    if (upperChars.length >= 2) {
+        return upperChars.take(2)
+    }
+    return trimmed.take(2).uppercase()
 }
 
 @Composable
@@ -354,7 +403,7 @@ fun AppDetailsSheet(
                 .padding(bottom = 32.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppAvatar(avatarUrl = app.ownerAvatarUrl, name = app.name)
+                AppAvatar(packageName = item.installedInfo?.packageName, name = app.name)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
